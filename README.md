@@ -59,10 +59,12 @@ Shoulder width dominates (front-facing vs. profile), the rest add robustness.
 
 - `train_export_patients.ipynb` — train the model, evaluate with LOOCV, save it, and
   export the predicted patient's keypoints to one CSV per video.
+- `pose_data.py` — helpers used by the notebook: parse raw keypoint CSVs and build the
+  person-label table from `data_tracked`.
 - `torso_patient_model.joblib` — the trained pipeline (`{"model", "feature_cols"}`).
 
-> The notebook relies on helper functions (feature extraction, keypoint parsing) that
-> are not included here yet. Patient keypoint data is **not** part of this repo.
+> Patient keypoint data (`data_tracked/`) is **not** part of this repo, so the notebook
+> is illustrative rather than runnable as-is.
 
 ## Prediction rule
 
