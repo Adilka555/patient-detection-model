@@ -12,22 +12,22 @@ We went from a generic anomaly detector to a tiny, interpretable model.
 
 | # | Approach | Idea | Accuracy (20 videos) |
 |---|----------|------|----------------------|
-| 1 | Isolation Forest | Train a one-class model on patient gait windows, pick the person with the lower anomaly score | **~20%** (4/20) |
-| 2 | Shoulder-width rule | The patient faces the camera (wide shoulders); the doctor stands in profile (narrow shoulders). Pick the wider person | **100%** (20/20) |
+| 1 | Isolation Forest | Train a one-class model on patient gait windows, pick the person with the lower anomaly score | **~50%** |
+| 2 | Shoulder-width rule | The patient faces the camera (wide shoulders); the doctor stands in profile (narrow shoulders). Pick the wider person | **~80%** |
 | 3 | Logistic regression on torso features | Learn patient vs. other from engineered shoulder/hip features | **90%** LOOCV (18/20), 95% in-sample |
 
 ### 1. Isolation Forest (gait) — didn't work
 We built sliding-window gait features (ankle/wrist motion, hip speed, cadence) and
 trained an `IsolationForest` on patient-only tracks, then picked the less anomalous
-person per video. On such a small set it landed at **~20%** — worse than chance —
-because both people have similar, noisy gait signals.
+person per video. On such a small set it landed at only **~50%** — no better than a
+coin flip — because both people have similar, noisy gait signals.
 
 ### 2. Shoulder-width comparison — surprisingly strong
 Simple observation: the **patient walks toward the camera** (both shoulders visible,
 wide) while the **doctor is filmed in profile** (shoulders overlap, narrow). Comparing
 the median normalized shoulder width of the two people and picking the wider one gives
-**100%** on these 20 videos. It's a hand rule, though — no learning, no probabilities,
-and it will break whenever that filming convention doesn't hold.
+about **80%**. It's a hand rule, though — no learning, no probabilities, and it will
+break whenever that filming convention doesn't hold.
 
 ### 3. Logistic regression on shoulder/hip coordinates — the saved model
 To turn the intuition into a proper, generalizable model we engineered features from
