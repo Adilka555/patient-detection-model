@@ -13,7 +13,7 @@ We went from a generic anomaly detector to a tiny, interpretable model.
 | # | Approach | Idea | Accuracy (20 videos) |
 |---|----------|------|----------------------|
 | 1 | Isolation Forest | Train a one-class model on patient gait windows, pick the person with the lower anomaly score | **~50%** |
-| 2 | Shoulder-width rule | The patient faces the camera (wide shoulders); the doctor stands in profile (narrow shoulders). Pick the wider person | **~80%** |
+| 2 | Shoulder-width rule | The patient faces the camera (wide shoulders); the doctor stands in profile (narrow shoulders). Pick the wider person | **~90%** |
 | 3 | Logistic regression on torso features | Learn patient vs. other from engineered shoulder/hip features | **90%** LOOCV (18/20), 95% in-sample |
 
 ### 1. Isolation Forest (gait) — didn't work
