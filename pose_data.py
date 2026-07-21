@@ -1,15 +1,11 @@
-"""Load pose keypoints and build the person-label table from `data_tracked`.
+# Load pose keypoints and build the person-label table from `data_tracked`.
 
-Self-contained helpers used by `train_export_patients.ipynb`:
-  - person_csv_to_kpts_df: parse one person's raw COCO keypoint CSV.
-  - build_person_labels_table: one row per person track (patient vs other).
-"""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -17,9 +13,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent
 DATA_TRACKED = ROOT / "data_tracked"
 
-MIN_FRAMES_AFTER_CLEAN = 12
 ZERO_TOL = 1e-6
-
 # keypoints that must be valid (non-zero, in-frame) for a frame to count
 CORE_KPS = [
     "nose",
@@ -163,96 +157,23 @@ def person_csv_to_kpts_df(
     return df
 
 
-def max_frozen_run(df: pd.DataFrame) -> int:
-    pts = list(zip(df["nose_x"], df["nose_y"]))
-    max_run = run = 1
-    for i in range(1, len(pts)):
-        if pts[i] == pts[i - 1]:
-            run += 1
-        else:
-            max_run = max(max_run, run)
-            run = 1
-    return max(max_run, run)
-
-
-def build_person_labels_table() -> pd.DataFrame:
-    """
-    Master table: one row per person-track in data_tracked.
-
-    Columns explain who is patient vs other, and whether the track is used for
-    one-class training or two-person evaluation.
-    """
-    participants = pd.read_csv(DATA_TRACKED / "participants.tsv", sep="\t")
-    src_map = dict(zip(participants.participant_id, participants.source_video))
+def eval_tracks() -> pd.DataFrame:
+    """One row per person in the two-person videos: who is patient + CSV path."""
     dp = pd.read_csv(DATA_TRACKED / "doctor_patient.csv")
-    dp_map = {r.SUBJ: str(r.patient_id) for _, r in dp.iterrows()}
-
-    eval_subs: Set[str] = set()
-    for sub in sorted(p.name for p in DATA_TRACKED.glob("sub-*") if p.is_dir()):
-        if dp_map.get(sub) == "EXCLUDE":
-            continue
-        if len(list_person_tracks(deriv_dir(sub))) == 2:
-            eval_subs.add(sub)
-
     rows: List[Dict[str, object]] = []
-    for sub in sorted(p.name for p in DATA_TRACKED.glob("sub-*") if p.is_dir()):
-        deriv = deriv_dir(sub)
-        tracks = list_person_tracks(deriv)
-        if not tracks:
+    for _, r in dp.iterrows():
+        if str(r.patient_id) == "EXCLUDE":
             continue
-
-        n_persons = len(tracks)
-        patient_tag = dp_map.get(sub)
-        source_video = src_map.get(sub)
-
+        tracks = list_person_tracks(deriv_dir(r.SUBJ))
+        if len(tracks) != 2:                       # keep only two-person videos
+            continue
         for person_id, csv_path in tracks:
-            kpts_raw = csv_to_kpts_df(csv_path, video=sub, clean=False)
-            kpts, clean_stats = filter_bad_frames(kpts_raw)
-            n_frames_raw = clean_stats["n_raw"]
-            n_frames = clean_stats["n_kept"]
-            frozen = max_frozen_run(kpts) if n_frames else 0
-            quality_ok = n_frames >= MIN_FRAMES_AFTER_CLEAN
-
-            if patient_tag == "EXCLUDE":
-                role = "excluded"
-                is_patient = np.nan
-                split = "excluded"
-                label_source = "doctor_patient_exclude"
-            elif n_persons == 1:
-                role = "patient"
-                is_patient = 1
-                split = "train"
-                label_source = "single_person"
-            elif patient_tag is not None and patient_tag != "EXCLUDE":
-                gt_pid = int(patient_tag)
-                is_patient = 1 if person_id == gt_pid else 0
-                role = "patient" if is_patient else "other"
-                split = "eval" if sub in eval_subs else ("train" if is_patient else "unused")
-                label_source = "doctor_patient"
-            else:
-                role = "unknown"
-                is_patient = np.nan
-                split = "unused"
-                label_source = "none"
-
             rows.append(
                 {
-                    "sub": sub,
-                    "source_video": source_video,
+                    "sub": r.SUBJ,
                     "person_id": person_id,
-                    "role": role,
-                    "is_patient": is_patient,
-                    "n_persons_in_video": n_persons,
-                    "label_source": label_source,
+                    "is_patient": int(person_id == int(r.patient_id)),
                     "kpts_csv": str(csv_path),
-                    "n_frames_raw": n_frames_raw,
-                    "n_frames": n_frames,
-                    "n_zero_dropped": clean_stats["n_zero"],
-                    "n_frozen_dropped": clean_stats["n_frozen"],
-                    "max_frozen_run": frozen,
-                    "quality_ok": quality_ok,
-                    "split": split,
                 }
             )
-
     return pd.DataFrame(rows)
